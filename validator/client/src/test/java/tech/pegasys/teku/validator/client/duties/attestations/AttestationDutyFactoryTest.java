@@ -46,7 +46,7 @@ class AttestationDutyFactoryTest {
       final boolean dvtEnabled, final Class<?> expectedAggregatorClass) {
     final AttestationDutyFactory attestationDutyFactory =
         new AttestationDutyFactory(
-            spec, forkProvider, validatorApiChannel, validatorDutyMetrics, dvtEnabled);
+            spec, forkProvider, validatorApiChannel, validatorDutyMetrics, dvtEnabled, false);
     final AggregationDuty aggregationDuty =
         attestationDutyFactory.createAggregationDuty(slot, validator);
 
@@ -59,7 +59,7 @@ class AttestationDutyFactoryTest {
     final UInt64 pqSlot = pqSpec.computeStartSlotAtEpoch(UInt64.ONE);
     final AttestationDutyFactory attestationDutyFactory =
         new AttestationDutyFactory(
-            pqSpec, forkProvider, validatorApiChannel, validatorDutyMetrics, false);
+            pqSpec, forkProvider, validatorApiChannel, validatorDutyMetrics, false, false);
 
     assertThat(
             attestationDutyFactory

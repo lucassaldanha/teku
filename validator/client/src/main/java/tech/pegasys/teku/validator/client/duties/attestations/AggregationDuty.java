@@ -33,6 +33,8 @@ import tech.pegasys.teku.spec.datastructures.operations.versions.pq.AggregateAnd
 import tech.pegasys.teku.spec.datastructures.operations.versions.pq.AttestationAndProofPq;
 import tech.pegasys.teku.spec.datastructures.operations.versions.pq.PqAttestationSchemas;
 import tech.pegasys.teku.spec.datastructures.operations.versions.pq.SignedAggregateAndProofPq;
+import tech.pegasys.teku.spec.datastructures.operations.versions.pq.proofbroadcast.AggregateHeader;
+import tech.pegasys.teku.spec.datastructures.operations.versions.pq.proofbroadcast.ProofChunks;
 import tech.pegasys.teku.spec.schemas.SchemaDefinitions;
 import tech.pegasys.teku.spec.schemas.SchemaDefinitionsPq;
 import tech.pegasys.teku.spec.signatures.xmss.XmssSigner;
@@ -55,6 +57,7 @@ public class AggregationDuty implements Duty {
   private final ValidatorLogger validatorLogger;
   private final SendingStrategy<SignedAggregateAndProof> sendingStrategy;
   private final ValidatorDutyMetrics validatorDutyMetrics;
+  private final boolean pqWaggleAggregatesEnabled;
 
   public AggregationDuty(
       final Spec spec,
@@ -64,7 +67,8 @@ public class AggregationDuty implements Duty {
       final ForkProvider forkProvider,
       final ValidatorLogger validatorLogger,
       final SendingStrategy<SignedAggregateAndProof> sendingStrategy,
-      final ValidatorDutyMetrics validatorDutyMetrics) {
+      final ValidatorDutyMetrics validatorDutyMetrics,
+      final boolean pqWaggleAggregatesEnabled) {
     this.spec = spec;
     this.slot = slot;
     this.validatorApiChannel = validatorApiChannel;
@@ -73,6 +77,7 @@ public class AggregationDuty implements Duty {
     this.validatorLogger = validatorLogger;
     this.sendingStrategy = sendingStrategy;
     this.validatorDutyMetrics = validatorDutyMetrics;
+    this.pqWaggleAggregatesEnabled = pqWaggleAggregatesEnabled;
   }
 
   @Override
@@ -168,7 +173,14 @@ public class AggregationDuty implements Duty {
             error -> ProductionResult.failure(aggregator.validator().getPublicKey(), error));
   }
 
-  /** get_aggregate_and_proof and its XMSS signature at the aggregate leaf. */
+  /**
+   * get_aggregate_and_proof and its XMSS signature at the aggregate leaf.
+   *
+   * <p>Under fast proof broadcast the signature is the one of get_aggregate_header_signature: over
+   * the {@link AggregateHeader}, which holds the root of the chunked proof in place of the proof.
+   * The aggregate is still handed to the beacon node as a {@link SignedAggregateAndProofPq}, which
+   * carries the proof the node needs to cut into chunks; only what its signature covers differs.
+   */
   private SafeFuture<ProductionResult<SignedAggregateAndProofPq>> signPqAggregate(
       final CommitteeAggregator aggregator,
       final XmssSigner xmssSigner,
@@ -185,7 +197,19 @@ public class AggregationDuty implements Duty {
                 aggregateWithProof.getProof());
     return forkProvider
         .getForkInfo(slot)
-        .thenCompose(forkInfo -> xmssSigner.signAggregateAndProof(aggregateAndProof, forkInfo))
+        .thenCompose(
+            forkInfo ->
+                pqWaggleAggregatesEnabled
+                    ? xmssSigner.signAggregateHeader(
+                        schemas
+                            .getProofBroadcastSchemas()
+                            .getAggregateHeaderSchema()
+                            .create(
+                                aggregateAndProof.getAggregatorIndex(),
+                                aggregateAndProof.getAggregate(),
+                                ProofChunks.computeProofChunksRoot(aggregateAndProof.getProof())),
+                        forkInfo)
+                    : xmssSigner.signAggregateAndProof(aggregateAndProof, forkInfo))
         .thenApply(
             signature ->
                 ProductionResult.success(

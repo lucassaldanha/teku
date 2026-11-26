@@ -114,7 +114,8 @@ class AggregationDutyTest {
             forkProvider,
             validatorLogger,
             new BatchAttestationSendingStrategy<>(validatorApiChannel::sendAggregateAndProofs),
-            validatorDutyMetrics);
+            validatorDutyMetrics,
+            false);
 
     when(forkProvider.getForkInfo(any())).thenReturn(SafeFuture.completedFuture(forkInfo));
     when(validatorApiChannel.sendAggregateAndProofs(any()))
@@ -304,7 +305,8 @@ class AggregationDutyTest {
             forkProvider,
             validatorLogger,
             new BatchAttestationSendingStrategy<>(validatorApiChannel::sendAggregateAndProofs),
-            validatorDutyMetrics);
+            validatorDutyMetrics,
+            false);
 
     final int committeeIndex = 2;
 

@@ -33,18 +33,21 @@ public class AttestationDutyFactory
   private final ValidatorApiChannel validatorApiChannel;
   private final ValidatorDutyMetrics validatorDutyMetrics;
   private final boolean isDvtEnabled;
+  private final boolean pqWaggleAggregatesEnabled;
 
   public AttestationDutyFactory(
       final Spec spec,
       final ForkProvider forkProvider,
       final ValidatorApiChannel validatorApiChannel,
       final ValidatorDutyMetrics validatorDutyMetrics,
-      final boolean isDvtEnabled) {
+      final boolean isDvtEnabled,
+      final boolean pqWaggleAggregatesEnabled) {
     this.spec = spec;
     this.forkProvider = forkProvider;
     this.validatorApiChannel = validatorApiChannel;
     this.validatorDutyMetrics = validatorDutyMetrics;
     this.isDvtEnabled = isDvtEnabled;
+    this.pqWaggleAggregatesEnabled = pqWaggleAggregatesEnabled;
   }
 
   @Override
@@ -79,7 +82,8 @@ public class AttestationDutyFactory
         forkProvider,
         VALIDATOR_LOGGER,
         new BatchAttestationSendingStrategy<>(validatorApiChannel::sendAggregateAndProofs),
-        validatorDutyMetrics);
+        validatorDutyMetrics,
+        pqWaggleAggregatesEnabled);
   }
 
   @Override

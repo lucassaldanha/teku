@@ -140,6 +140,7 @@ public class ValidatorConfig {
   private final Optional<URI> pqVrfStateUrl;
   private final Optional<URI> pqXmssCacheUrl;
   private final Optional<String> pqGenesisState;
+  private final boolean pqWaggleAggregatesEnabled;
 
   private ValidatorConfig(
       final List<String> validatorKeys,
@@ -193,7 +194,8 @@ public class ValidatorConfig {
       final boolean pqKeysDerivedFromBlsKey,
       final Optional<URI> pqVrfStateUrl,
       final Optional<URI> pqXmssCacheUrl,
-      final Optional<String> pqGenesisState) {
+      final Optional<String> pqGenesisState,
+      final boolean pqWaggleAggregatesEnabled) {
     this.validatorKeys = validatorKeys;
     this.validatorExternalSignerPublicKeySources = validatorExternalSignerPublicKeySources;
     this.validatorExternalSignerUrl = validatorExternalSignerUrl;
@@ -251,6 +253,7 @@ public class ValidatorConfig {
     this.pqVrfStateUrl = pqVrfStateUrl;
     this.pqXmssCacheUrl = pqXmssCacheUrl;
     this.pqGenesisState = pqGenesisState;
+    this.pqWaggleAggregatesEnabled = pqWaggleAggregatesEnabled;
 
     LOG.debug(
         "Executor queue - {} threads, max queue size {} ", executorThreads, executorMaxQueueSize);
@@ -499,6 +502,14 @@ public class ValidatorConfig {
     return pqGenesisState;
   }
 
+  /**
+   * Fast proof broadcast: an aggregator signs an {@code AggregateHeader}, which commits to its
+   * chunked proof, in place of the {@code AggregateAndProof}. Must match the beacon node's setting.
+   */
+  public boolean isPqWaggleAggregatesEnabled() {
+    return pqWaggleAggregatesEnabled;
+  }
+
   public static final class Builder {
     private List<String> validatorKeys = new ArrayList<>();
     private List<String> validatorExternalSignerPublicKeySources = new ArrayList<>();
@@ -565,6 +576,7 @@ public class ValidatorConfig {
     private Optional<URI> pqVrfStateUrl = Optional.empty();
     private Optional<URI> pqXmssCacheUrl = Optional.empty();
     private Optional<String> pqGenesisState = Optional.empty();
+    private boolean pqWaggleAggregatesEnabled = false;
 
     private Builder() {}
 
@@ -906,6 +918,11 @@ public class ValidatorConfig {
       return this;
     }
 
+    public Builder pqWaggleAggregatesEnabled(final boolean pqWaggleAggregatesEnabled) {
+      this.pqWaggleAggregatesEnabled = pqWaggleAggregatesEnabled;
+      return this;
+    }
+
     public ValidatorConfig build() {
       validateExternalSignerUrlAndPublicKeys();
       validateExternalSignerKeystoreAndPasswordFileConfig();
@@ -963,7 +980,8 @@ public class ValidatorConfig {
           pqKeysDerivedFromBlsKey,
           pqVrfStateUrl,
           pqXmssCacheUrl,
-          pqGenesisState);
+          pqGenesisState,
+          pqWaggleAggregatesEnabled);
     }
 
     private void validateExternalSignerUrlAndPublicKeys() {
