@@ -30,6 +30,7 @@ import tech.pegasys.teku.spec.datastructures.attestation.ProcessedAttestationLis
 import tech.pegasys.teku.spec.datastructures.attestation.ValidatableAttestation;
 import tech.pegasys.teku.spec.datastructures.blocks.SignedBeaconBlock;
 import tech.pegasys.teku.spec.datastructures.epbs.versions.gloas.SignedExecutionPayloadEnvelope;
+import tech.pegasys.teku.spec.datastructures.operations.versions.pq.proofbroadcast.SignedAggregateHeader;
 import tech.pegasys.teku.spec.datastructures.util.AttestationProcessingResult;
 import tech.pegasys.teku.statetransition.block.ReceivedBlockEventsChannel;
 import tech.pegasys.teku.statetransition.execution.ReceivedExecutionPayloadEventsChannel;
@@ -210,7 +211,13 @@ public class AttestationManager extends Service
             .map(
                 pqAggregate ->
                     pqAggregateValidator
-                        .map(validator -> validator.validate(pqAggregate, attestation))
+                        .map(
+                            validator ->
+                                // The signature was verified with the header, see
+                                // validatePqAggregateHeader
+                                attestation.isPqAggregateHeaderVerified()
+                                    ? validator.validateCompleted(pqAggregate, attestation)
+                                    : validator.validate(pqAggregate, attestation))
                         .orElseGet(
                             () ->
                                 SafeFuture.completedFuture(
@@ -219,6 +226,21 @@ public class AttestationManager extends Service
             .orElseGet(() -> aggregateValidator.validate(attestation));
     processInternallyValidatedAttestation(validationResult, attestation);
     return validationResult;
+  }
+
+  /**
+   * Fast proof broadcast: the checks of an aggregate's header, made when its first chunk arrives
+   * over Waggle, before any of its proof is trusted.
+   */
+  public SafeFuture<InternalValidationResult> validatePqAggregateHeader(
+      final SignedAggregateHeader signedHeader) {
+    return pqAggregateValidator
+        .map(validator -> validator.validateHeader(signedHeader))
+        .orElseGet(
+            () ->
+                SafeFuture.completedFuture(
+                    InternalValidationResult.reject(
+                        "PQ aggregates are not supported on this network")));
   }
 
   @SuppressWarnings("FutureReturnValueIgnored")
