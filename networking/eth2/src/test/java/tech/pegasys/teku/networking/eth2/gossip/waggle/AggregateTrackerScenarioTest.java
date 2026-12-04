@@ -224,8 +224,9 @@ class AggregateTrackerScenarioTest {
     sendAll(aggregator, a.id, nonCanonical, Optional.empty(), 0);
     network.advance(1_000);
 
+    // A finds the aggregate invalid once it holds every chunk, and no longer serves it to B
+    assertThat(a.tracker.getHeldChunks(nonCanonical.id())).isEqualTo(allChunks());
     for (final Node node : List.of(a, b, c)) {
-      assertThat(node.tracker.getHeldChunks(nonCanonical.id())).isEqualTo(allChunks());
       assertThat(node.chain.getImported()).isEmpty();
     }
     assertNoPenalties(a, b, c);
